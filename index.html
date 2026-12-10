@@ -1,73 +1,540 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light" />
-    <title>Playwright reports</title>
-    <style>
-      :root {
-        color-scheme: light;
-        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        color: #172033;
-        background: #f4f6fa;
-      }
-      * { box-sizing: border-box; }
-      body { margin: 0; }
-      main { width: min(1100px, calc(100% - 40px)); margin: 48px auto; }
-      .eyebrow { margin: 0 0 8px; color: #55627a; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
-      h1 { margin: 0; font-size: clamp(28px, 5vw, 40px); letter-spacing: -.04em; }
-      .subtitle { margin: 10px 0 28px; color: #66728a; line-height: 1.6; }
-      .panel { overflow: hidden; border: 1px solid #e0e5ee; border-radius: 16px; background: #fff; box-shadow: 0 4px 16px rgb(24 39 75 / 4%); }
-      .panel-heading { padding: 20px 24px; border-bottom: 1px solid #e8ebf1; }
-      h2 { margin: 0; font-size: 18px; }
-      .report-list { display: grid; }
-      .report { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 20px; padding: 22px 24px; border-bottom: 1px solid #edf0f5; }
-      .report:last-child { border-bottom: 0; }
-      .report h3 { margin: 0; font-size: 16px; line-height: 1.5; }
-      .meta { margin: 6px 0 0; color: #66728a; font-size: 13px; line-height: 1.5; }
-      .status { display: inline-block; margin-right: 7px; padding: 4px 8px; border-radius: 999px; background: #fff0ee; color: #a5322d; font-size: 11px; font-weight: 750; letter-spacing: .04em; vertical-align: 1px; }
-      .open { display: inline-block; padding: 10px 14px; border: 1px solid #c9d5e8; border-radius: 9px; color: #1c4e91; font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; }
-      .open:hover, .open:focus-visible { border-color: #1c4e91; background: #f4f8ff; outline: none; }
-      .notice { margin-top: 20px; padding: 16px 18px; border: 1px solid #dce5f5; border-radius: 12px; background: #f8faff; color: #526078; font-size: 13px; line-height: 1.6; }
-      footer { margin-top: 20px; color: #768198; font-size: 12px; }
-      @media (max-width: 640px) {
-        main { width: min(100% - 24px, 1100px); margin: 28px auto; }
-        .report { grid-template-columns: 1fr; gap: 14px; padding: 18px; }
-        .open { justify-self: start; }
-        .panel-heading { padding: 18px; }
-      }
-    </style>
-  </head>
-  <body>
-    <main>
-      <p class="eyebrow">Automated test runs</p>
-      <h1>Playwright reports</h1>
-      <p class="subtitle">Select a run to open its Playwright HTML report and trace viewer, served together from this site.</p>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desktop Playwright — Live E2E Dashboard</title>
+<!--
+  Published to s3://cx-rtdwc-nonprod-cdn/build-dashboard/ by jenkins/build-dashboard/buildDashboard.groovy
+  and reads the per-DC manifests in data/. Keep it self-contained: no external scripts, fonts or styles.
+-->
+<style>
+  :root {
+    --bg: #0f1419;
+    --panel: #171d24;
+    --panel-2: #1e252e;
+    --border: #2a333e;
+    --text: #e6edf3;
+    --muted: #8b98a5;
+    --accent: #4aa8ff;
+    --pass: #3fb950;
+    --fail: #f85149;
+    --warn: #d29922;
+    --abort: #8b949e;
+    --radius: 10px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f6f8fa;
+      --panel: #ffffff;
+      --panel-2: #f3f5f7;
+      --border: #d8dee4;
+      --text: #1f2328;
+      --muted: #59636e;
+      --accent: #0969da;
+      --pass: #1a7f37;
+      --fail: #cf222e;
+      --warn: #9a6700;
+      --abort: #6e7781;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 20px 28px; border-bottom: 1px solid var(--border); background: var(--panel);
+    position: sticky; top: 0; z-index: 2;
+  }
+  header h1 { margin: 0; font-size: 18px; font-weight: 600; }
+  header .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  main { padding: 20px 28px 48px; max-width: 1600px; margin: 0 auto; }
+  button {
+    font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 7px 12px; cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; border-color: var(--border); }
+  .run-section-heading { margin: 0 0 12px; font-size: 17px; }
+  .tap-section { margin-top: 24px; }
+  .tap-section p { margin: 0; color: var(--muted); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .stat { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+  .stat .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .stat .value { font-size: 22px; font-weight: 600; margin-top: 4px; }
+  .stat .hint { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 12px; margin-bottom: 12px;
+  }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field > span { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  .search { flex: 1 1 360px; position: relative; }
+  .search input {
+    width: 100%; padding-left: 34px;
+  }
+  .search svg { position: absolute; left: 11px; bottom: 11px; color: var(--muted); }
+  .search kbd {
+    position: absolute; right: 10px; bottom: 9px;
+    font: 11px var(--mono); color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px;
+  }
+  input, select {
+    font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 10px; height: 38px;
+  }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  #runId { width: 130px; font-family: var(--mono); }
+  #dc { min-width: 150px; }
+  #result { min-width: 140px; }
+  .help { color: var(--muted); font-size: 12px; margin: 0 2px 12px; }
+  .help code { font-family: var(--mono); background: var(--panel-2); border-radius: 4px; padding: 0 4px; }
+  .notice {
+    border: 1px solid var(--warn); color: var(--warn); border-radius: var(--radius);
+    padding: 10px 14px; margin-bottom: 12px; background: var(--panel);
+  }
+  .table-wrap { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th {
+    font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em;
+    background: var(--panel-2); position: sticky; top: 0; white-space: nowrap;
+  }
+  th[data-sort] { cursor: pointer; user-select: none; }
+  th[data-sort]:hover { color: var(--text); }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover, tbody tr:focus-visible { background: var(--panel-2); outline: none; }
+  tbody tr:last-child td { border-bottom: none; }
+  .num { font-family: var(--mono); font-weight: 600; white-space: nowrap; }
+  .mono { font-family: var(--mono); font-size: 12px; }
+  .muted { color: var(--muted); }
+  .nowrap { white-space: nowrap; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600;
+    border-radius: 999px; padding: 2px 10px; border: 1px solid currentColor; white-space: nowrap;
+  }
+  .badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .passed { color: var(--pass); }
+  .failed { color: var(--fail); }
+  .unstable { color: var(--warn); }
+  .aborted, .unknown { color: var(--abort); }
+  .dc { font-size: 12px; font-weight: 600; border-radius: 6px; padding: 2px 8px; background: var(--panel-2); border: 1px solid var(--border); white-space: nowrap; }
+  .links { display: flex; flex-direction: column; gap: 2px; }
+  .summary { max-width: 440px; }
+  .failed-tests { color: var(--fail); font-size: 12px; margin-top: 2px; word-break: break-word; }
+  .empty { padding: 48px 16px; text-align: center; color: var(--muted); }
+  footer { color: var(--muted); font-size: 12px; margin-top: 14px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Desktop Playwright — Live E2E Dashboard</h1>
+    <div class="sub" id="subtitle">Loading runs…</div>
+  </div>
+  <button type="button" id="refresh" title="Reload the run records">Refresh</button>
+</header>
 
-      <section class="panel" aria-labelledby="reports-title">
-        <div class="panel-heading">
-          <h2 id="reports-title">Available reports</h2>
-        </div>
-        <div class="report-list">
-          <article class="report">
-            <div>
-              <h3>Live E2E · After fix · Build 2</h3>
-              <p class="meta">HTML report and trace viewer included.</p>
-            </div>
-            <a class="open" href="reports/after-fix-build-2/index.html">Open Playwright report <span aria-hidden="true">→</span></a>
-          </article>
-          <article class="report">
-            <div>
-              <h3><span class="status">FAILURE DETAIL</span>Live E2E report · supplied sample</h3>
-              <p class="meta">Export date: 9 Dec 2026 · HTML report and trace viewer included.</p>
-            </div>
-            <a class="open" href="reports/2026-12-09-live-e2e/index.html">Open Playwright report <span aria-hidden="true">→</span></a>
-          </article>
-        </div>
-      </section>
+<main>
+  <h2 class="run-section-heading">Non-production runs</h2>
+  <section class="stats" id="stats" aria-label="Summary"></section>
 
-      <footer>Static HTML · report links are relative, so this directory can be the GitHub Pages site root.</footer>
-    </main>
-  </body>
+  <div id="notices"></div>
+
+  <section class="controls" aria-label="Filters">
+    <label class="field search">
+      <span>Search</span>
+      <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M10.68 11.74a6 6 0 1 1 1.06-1.06l3.04 3.04a.75.75 0 1 1-1.06 1.06l-3.04-3.04ZM11.5 7a4.5 4.5 0 1 0-9 0 4.5 4.5 0 0 0 9 0Z"/></svg>
+      <input id="q" type="search" autocomplete="off" spellcheck="false"
+             placeholder="Profile, branch, commit, failed test…">
+      <kbd>/</kbd>
+    </label>
+    <label class="field">
+      <span>DC</span>
+      <select id="dc"><option value="">All DCs</option></select>
+    </label>
+    <label class="field">
+      <span>Run ID</span>
+      <input id="runId" type="text" inputmode="numeric" autocomplete="off" placeholder="142, or #142 exact" title="Matches run IDs starting with these digits; prefix with # for one exact run">
+    </label>
+    <label class="field">
+      <span>Result</span>
+      <select id="result">
+        <option value="">Any result</option>
+        <option value="passed">Passed</option>
+        <option value="failed">Failed</option>
+        <option value="unstable">Unstable</option>
+        <option value="aborted">Aborted</option>
+      </select>
+    </label>
+    <button type="button" id="clearFilters" title="Reset search, DC, run ID and result">Clear filters</button>
+  </section>
+  <p class="help">
+    Click a run to open its hosted Playwright report. Run IDs 1 and 2 are dashboard labels.
+    Search supports <code>profile:</code>, <code>branch:</code>, <code>commit:</code>, and <code>job:</code>.
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th data-sort="buildNumber">Run ID</th>
+          <th data-sort="target">DC</th>
+          <th data-sort="profile">Profile</th>
+          <th data-sort="result">Result</th>
+          <th>Tests</th>
+          <th data-sort="sizeBytes">Report size</th>
+          <th data-sort="branch">Branch</th>
+          <th data-sort="startedAt">Started</th>
+          <th data-sort="durationMs">Duration</th>
+          <th>Links</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="empty" id="empty" hidden></div>
+  </div>
+
+  <section class="tap-section" aria-labelledby="production-tap-heading">
+    <h2 class="run-section-heading" id="production-tap-heading">PRODUCTION - TAP</h2>
+    <p>No reports published for this section yet.</p>
+  </section>
+
+  <footer>
+    <span id="count"></span>
+    <span>Run statistics come from the archived Playwright reports.</span>
+  </footer>
+</main>
+
+<script>
+(() => {
+  "use strict";
+
+  const DCS = [{ key: "unspecified", label: "Unspecified" }];
+  const ARCHIVED_RUNS = [
+  {
+    "buildNumber": 1,
+    "profile": "Original run",
+    "target": "unspecified",
+    "result": "unstable",
+    "startedAt": 1796847805955,
+    "durationMs": 995686.424,
+    "summary": "23 tests · 22 passed · 1 flaky · 0 failed · 0 skipped",
+    "sizeBytes": 8257228,
+    "links": {
+      "report": "./reports/2026-12-09-live-e2e/index.html"
+    }
+  },
+  {
+    "buildNumber": 2,
+    "profile": "After fix",
+    "target": "unspecified",
+    "result": "unstable",
+    "startedAt": 1796858556013,
+    "durationMs": 1011734.02,
+    "summary": "23 tests · 22 passed · 1 flaky · 0 failed · 0 skipped",
+    "sizeBytes": 45651871,
+    "links": {
+      "report": "./reports/after-fix-build-2/index.html"
+    }
+  }
+];
+  const DC_LABELS = Object.fromEntries(DCS.map((dc) => [dc.key, dc.label]));
+  const RESULT_ORDER = { failed: 0, aborted: 1, unstable: 2, passed: 3, unknown: 4 };
+
+  const state = {
+    runs: [],
+    sort: { key: "startedAt", dir: -1 },
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, attrs = {}, ...children) => {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(attrs)) {
+      if (value === undefined || value === null || value === false) continue;
+      if (key === "class") node.className = value;
+      else if (key === "text") node.textContent = value;
+      else node.setAttribute(key, value);
+    }
+    for (const child of children) {
+      if (child === null || child === undefined || child === "") continue;
+      node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+    }
+    return node;
+  };
+
+  // Keep report links within this dashboard’s report directory.
+  const safeUrl = (value) => {
+    if (typeof value !== "string" || !value) return "";
+    try {
+      const url = new URL(value, location.href);
+      const reports = new URL("./reports/", location.href);
+      return (url.protocol === "https:" || url.protocol === "http:") &&
+        url.origin === reports.origin && url.pathname.startsWith(reports.pathname) ? url.href : "";
+    } catch {
+      return "";
+    }
+  };
+
+  const normaliseResult = (value) => {
+    const raw = String(value || "").toUpperCase();
+    if (raw === "SUCCESS" || raw === "PASSED") return "passed";
+    if (raw === "FAILURE" || raw === "FAILED") return "failed";
+    if (raw === "UNSTABLE") return "unstable";
+    if (raw === "ABORTED" || raw === "NOT_BUILT") return "aborted";
+    return "unknown";
+  };
+
+  const formatBytes = (bytes) => {
+    if (typeof bytes !== "number" || bytes < 0) return "";
+    if (bytes < 1024) return `${bytes} B`;
+    const units = ["KB", "MB", "GB"];
+    let value = bytes / 1024;
+    let unit = 0;
+    while (value >= 1024 && unit < units.length - 1) {
+      value /= 1024;
+      unit++;
+    }
+    return `${value.toFixed(1)} ${units[unit]}`;
+  };
+
+  const formatDuration = (ms) => {
+    if (typeof ms !== "number" || ms <= 0) return "";
+    const total = Math.round(ms / 1000);
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    if (h) return `${h}h ${m}m`;
+    if (m) return `${m}m ${s}s`;
+    return `${s}s`;
+  };
+
+  const relativeTime = (ms) => {
+    const minutes = Math.round((Date.now() - ms) / 60000);
+    if (minutes < 1) return "just now";
+    if (minutes < 60) return `${minutes} min ago`;
+    const hours = Math.round(minutes / 60);
+    if (hours < 24) return `${hours} h ago`;
+    return `${Math.round(hours / 24)} d ago`;
+  };
+
+  const reportUrl = (run) => safeUrl((run.links || {}).report) || safeUrl((run.links || {}).primary);
+
+  const prepare = (raw, dc) => {
+    const run = { ...raw };
+    run.target = run.target || dc;
+    run.buildNumber = Number(run.buildNumber) || 0;
+    run.startedAt = Number(run.startedAt) || 0;
+    run.durationMs = Number(run.durationMs) || 0;
+    run.sizeBytes = typeof run.sizeBytes === "number" ? run.sizeBytes : -1;
+    run.resultKey = normaliseResult(run.result);
+    run.haystack = [
+      run.buildNumber, run.job, run.target, DC_LABELS[run.target], run.resultKey, run.branch,
+      run.commit, run.profile, run.summary, run.failedTests,
+    ].filter(Boolean).join(" ").toLowerCase();
+    return run;
+  };
+
+  async function load() {
+    state.runs = ARCHIVED_RUNS.map((run) => prepare(run, "unspecified"));
+    $("subtitle").textContent = "Archived Playwright runs";
+    render();
+  }
+
+  function populateDcSelect() {
+    const select = $("dc");
+    select.append(...DCS.map((dc) => el("option", { value: dc.key, text: dc.label })));
+  }
+
+  /** "field:value" limits a term to one field; anything else matches any field. */
+  function matchesQuery(run, query) {
+    const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
+    return tokens.every((token) => {
+      const field = token.match(/^(branch|commit|profile|job):(.+)$/);
+      if (field) return String(run[field[1]] || "").toLowerCase().includes(field[2]);
+      return run.haystack.includes(token);
+    });
+  }
+
+  function filtered() {
+    const query = $("q").value.trim();
+    const dc = $("dc").value;
+    const runInput = $("runId").value.trim();
+    const exactRun = runInput.startsWith("#");
+    const runId = runInput.replace(/[^\d]/g, "");
+    const result = $("result").value;
+    const { key, dir } = state.sort;
+
+    return state.runs
+      .filter((r) => !dc || r.target === dc)
+      .filter((r) => !runId || (exactRun
+        ? String(r.buildNumber) === runId
+        : String(r.buildNumber).startsWith(runId)))
+      .filter((r) => !result || r.resultKey === result)
+      .filter((r) => !query || matchesQuery(r, query))
+      .sort((a, b) => {
+        const av = key === "result" ? RESULT_ORDER[a.resultKey] : a[key];
+        const bv = key === "result" ? RESULT_ORDER[b.resultKey] : b[key];
+        if (av === bv) return b.startedAt - a.startedAt;
+        if (typeof av === "number" && typeof bv === "number") return (av - bv) * dir;
+        return String(av || "").localeCompare(String(bv || "")) * dir;
+      });
+  }
+
+  function renderStats(runs) {
+    const scored = runs.filter((r) => r.resultKey !== "aborted" && r.resultKey !== "unknown");
+    const passed = scored.filter((r) => r.resultKey === "passed").length;
+    const passRate = scored.length ? `${Math.round((passed * 100) / scored.length)}%` : "—";
+    const latest = [...runs].sort((a, b) => b.startedAt - a.startedAt)[0];
+    const failed = runs.filter((r) => r.resultKey === "failed").length;
+
+    const stat = (label, value, hint, cls) => el("div", { class: "stat" },
+      el("div", { class: "label", text: label }),
+      el("div", { class: `value ${cls || ""}`, text: value }),
+      hint ? el("div", { class: "hint", text: hint }) : null);
+
+    $("stats").replaceChildren(
+      stat("Runs", String(runs.length), `${new Set(runs.map((r) => r.target)).size} DC(s)`),
+      stat("Pass rate", passRate, scored.length ? `${passed} of ${scored.length} scored runs` : "no scored runs"),
+      stat("Latest run", latest ? `#${latest.buildNumber}` : "—",
+        latest ? `${DC_LABELS[latest.target] || latest.target} · ${latest.resultKey} · ${relativeTime(latest.startedAt)}` : ""),
+      stat("Failed runs", String(failed), "in the current view", failed ? "failed" : ""),
+    );
+  }
+
+  function linkCell(run) {
+    const links = run.links || {};
+    const anchors = [
+      ["Playwright report", reportUrl(run)],
+      ["Jenkins logs", safeUrl(links.console)],
+      ["Jenkins build", safeUrl(links.jenkins)],
+    ].filter(([, url]) => url)
+      .map(([label, url]) => el("a", { href: url, target: "_blank", rel: "noopener noreferrer", text: label }));
+    return el("td", { class: "nowrap" },
+      anchors.length ? el("div", { class: "links" }, ...anchors) : el("span", { class: "muted", text: "—" }));
+  }
+
+  function row(run) {
+    const href = reportUrl(run);
+    const tests = el("div", { class: "summary" },
+      el("div", { text: run.summary || "not scored" }),
+      run.failedTests ? el("div", { class: "failed-tests", text: `Failed: ${run.failedTests}` }) : null);
+
+    const tr = el("tr", { tabindex: href ? "0" : null, title: href ? "Open the Playwright report" : "No report for this run" },
+      el("td", { class: "num" }, `#${run.buildNumber}`),
+      el("td", {}, el("span", { class: "dc", text: DC_LABELS[run.target] || run.target || "—" })),
+      el("td", { class: "nowrap", text: run.profile || "—" }),
+      el("td", {}, el("span", { class: `badge ${run.resultKey}`, text: run.resultKey })),
+      el("td", {}, tests),
+      el("td", { class: "nowrap" }, formatBytes(run.sizeBytes) || "—",
+        typeof run.uploadBytes === "number"
+          ? el("div", { class: "muted", text: `${formatBytes(run.uploadBytes)} on CDN` }) : null,
+        run.fileCount ? el("div", { class: "muted", text: `${run.fileCount} files` }) : null),
+      el("td", {},
+        el("div", { text: run.branch || "—" }),
+        run.commit ? el("div", { class: "mono muted", text: run.commit }) : null),
+      el("td", { class: "nowrap" },
+        run.startedAt ? relativeTime(run.startedAt) : "—",
+        run.startedAt ? el("div", { class: "muted", text: new Date(run.startedAt).toLocaleString() }) : null),
+      el("td", { class: "nowrap" }, formatDuration(run.durationMs) || "—"),
+      linkCell(run));
+
+    if (href) {
+      const open = (event) => {
+        if (event.target.closest("a")) return;
+        window.open(href, "_blank", "noopener");
+      };
+      tr.addEventListener("click", open);
+      tr.addEventListener("keydown", (event) => { if (event.key === "Enter") open(event); });
+    }
+    return tr;
+  }
+
+  function render() {
+    const runs = filtered();
+    renderStats(runs);
+    $("rows").replaceChildren(...runs.map(row));
+    const empty = $("empty");
+    empty.hidden = runs.length > 0;
+    empty.textContent = state.runs.length
+      ? "No runs match these filters."
+      : "No runs recorded yet. They appear after the next Live E2E run with a failure or a pass on retry.";
+    $("count").textContent = `Showing ${runs.length} of ${state.runs.length} runs`;
+    document.querySelectorAll("th[data-sort]").forEach((th) => {
+      const active = th.dataset.sort === state.sort.key;
+      th.setAttribute("aria-sort", active ? (state.sort.dir > 0 ? "ascending" : "descending") : "none");
+      th.textContent = th.textContent.replace(/ [▲▼]$/, "") + (active ? (state.sort.dir > 0 ? " ▲" : " ▼") : "");
+    });
+    saveToUrl();
+  }
+
+  const FILTER_IDS = ["q", "dc", "runId", "result"];
+  // Older Webex cards link with ?buildNumber= instead of ?runId=.
+  const LEGACY_FILTER_IDS = { buildNumber: "runId" };
+
+  function saveToUrl() {
+    const params = new URLSearchParams();
+    for (const id of FILTER_IDS) {
+      const value = $(id).value.trim();
+      if (value) params.set(id, value);
+    }
+    const query = params.toString();
+    $("clearFilters").disabled = !query;
+    history.replaceState(null, "", query ? `?${query}` : location.pathname);
+  }
+
+  function restoreFromUrl() {
+    const params = new URLSearchParams(location.search);
+    for (const [legacy, id] of Object.entries(LEGACY_FILTER_IDS)) {
+      if (!params.has(id) && params.has(legacy)) params.set(id, params.get(legacy));
+    }
+    for (const id of FILTER_IDS) {
+      const value = params.get(id);
+      if (value !== null) $(id).value = value;
+    }
+  }
+
+  let typingTimer;
+  const renderSoon = () => {
+    clearTimeout(typingTimer);
+    typingTimer = setTimeout(render, 120);
+  };
+  $("q").addEventListener("input", renderSoon);
+  $("runId").addEventListener("input", renderSoon);
+  $("dc").addEventListener("change", render);
+  $("result").addEventListener("change", render);
+  document.querySelectorAll("th[data-sort]").forEach((th) => th.addEventListener("click", () => {
+    const key = th.dataset.sort;
+    state.sort = { key, dir: state.sort.key === key ? -state.sort.dir : -1 };
+    render();
+  }));
+  $("refresh").addEventListener("click", load);
+  $("clearFilters").addEventListener("click", () => {
+    for (const id of FILTER_IDS) $(id).value = "";
+    render();
+  });
+  document.addEventListener("keydown", (event) => {
+    const typing = ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement && document.activeElement.tagName);
+    if (event.key === "/" && !typing) {
+      event.preventDefault();
+      $("q").focus();
+    }
+  });
+
+  populateDcSelect();
+  restoreFromUrl();
+  load().catch((error) => {
+    $("subtitle").textContent = "Could not load runs";
+    $("notices").append(el("div", { class: "notice", role: "alert" }, String(error && error.message || error)));
+  });
+})();
+</script>
+</body>
 </html>
